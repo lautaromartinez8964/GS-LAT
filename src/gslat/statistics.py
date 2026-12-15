@@ -134,7 +134,7 @@ def empirical_threshold(values: np.ndarray, valid: np.ndarray, pairs: list,
     threshold = np.interp(prior, priors, lookup)
     diagnostics = dict(**sampling, **projection, bins=int(edges.size-1),
                        window=window, initial_prior=float(initial_prior),
-                       update_count=1, prior_shrinkage=False, pseudocount_fraction=0.001,
+                       update_count=1, pseudocount_fraction=0.001,
                        class_balance="equal profile-normalized class histograms",
                        threshold_rule="minimum equal-cost Bayesian risk")
     return prior, threshold, diagnostics

@@ -1,7 +1,10 @@
 import unittest
+from unittest import mock
 import numpy as np
+from rasterio.transform import from_origin
 from scipy.ndimage import uniform_filter
 from gslat.numerics import clean_mask
+from gslat.pipeline import build_geometry
 from gslat.statistics import _threshold_lookup, _update_prior
 
 class CoreTests(unittest.TestCase):
@@ -36,5 +39,34 @@ class CoreTests(unittest.TestCase):
         result=clean_mask(mask,np.ones_like(mask),5)
         self.assertTrue(result[3,3])
         self.assertFalse(result[8,8])
+    def test_build_geometry_retains_low_contrast_ordered_source(self):
+        values = np.linspace(1.0, 100.0, 400, dtype=np.float64).reshape(20, 20)
+        valid = np.ones((20, 20), dtype=bool)
+        seed = np.zeros((20, 20), dtype=bool)
+        seed[:5, :5] = True
+        profile = {"transform": from_origin(0, 200, 10, 10)}
+        fake_source = {
+            "candidate_id": 1,
+            "box": (0, 10, 0, 10),
+            "profiles": [
+                {"profile_index": 0, "kind": "primary", "step_pixels": 1.0},
+                {"profile_index": 1, "kind": "primary", "step_pixels": 1.0},
+            ],
+            "fallback_profiles": [],
+        }
+        fake_geom = {"sources": [fake_source]}
+        fake_estimate = {
+            "status": "accepted",
+            "core_median": 10.0,
+            "local_threshold": 11.0,
+            "bank_median": 12.0,
+            "band_samples": 3,
+        }
+        with mock.patch("gslat.pipeline.geometry.build", return_value=fake_geom), \
+             mock.patch("gslat.pipeline.geometry.relative_resample", return_value=(fake_geom, None)), \
+             mock.patch("gslat.pipeline.geometry.ordinal_estimate", return_value=dict(fake_estimate)):
+            _, pairs, _ = build_geometry(values, valid, profile, seed)
+        self.assertEqual(len(pairs), 1)
+        self.assertLess(pairs[0][1]["selected"]["scene_contrast"], 0.15)
 
 if __name__ == '__main__': unittest.main()

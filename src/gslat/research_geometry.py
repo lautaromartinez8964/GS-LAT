@@ -1,4 +1,4 @@
-"""Ported from the project research implementation; see PROVENANCE.md."""
+"""Boundary-profile geometry construction and three-section ordinal estimation for GS-LAT."""
 from __future__ import annotations
 from typing import Any
 import numpy as np

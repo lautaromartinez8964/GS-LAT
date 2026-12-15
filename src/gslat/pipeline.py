@@ -63,9 +63,6 @@ def build_geometry(values: np.ndarray, valid: np.ndarray, profile: dict,
         selected = primary if primary is not None else fallback
         if selected is None:
             continue
-        contrast = selected["scene_contrast"]
-        if np.isfinite(contrast) and contrast < 0.15:
-            continue
         pairs.append((source, {"selected": selected,
                                "evidence": "double" if primary is not None else "single"}))
     boxes = {source["candidate_id"]: tuple(int(v) for v in source["box"])
@@ -74,7 +71,7 @@ def build_geometry(values: np.ndarray, valid: np.ndarray, profile: dict,
     pairs = [(source, record) for source, record in pairs
              if source["candidate_id"] not in removed]
     if not pairs:
-        raise RuntimeError("No source passed the ordered-profile and contrast gates")
+        raise RuntimeError("No source passed the ordered-profile gate")
     return geom, pairs, len(removed)
 
 
@@ -129,7 +126,7 @@ def run(values: np.ndarray, valid: np.ndarray, profile: dict) -> tuple[dict, dic
     print(f"Estimating empirical classes ({len(pairs)} supported sources)...", flush=True)
     prior, statistical_threshold, stat_info = empirical_threshold(
         values, valid, pairs, radius, initial_prior)
-    # w_geom=q; q=0 gives T_stat. Statistical hesitation is not a fusion factor.
+    # Support-weighted fusion: T = q * T_geom + (1 - q) * T_stat.
     geometry_weight = support
     threshold = (1.0-geometry_weight)*statistical_threshold + geometry_weight*anchor
     mask = clean_mask(valid & (values <= threshold), valid, 5)
@@ -147,7 +144,7 @@ def run(values: np.ndarray, valid: np.ndarray, profile: dict) -> tuple[dict, dic
         "prior": prior,
     }
     metadata = {
-        "method": "GS-LAT empirical two-class support fusion without threshold floor",
+        "method": "GS-LAT: Hybrid Geometric-Statistical Local Adaptive Thresholding",
         "sar_log_conversion": False,
         "input_representation": "supplied native values",
         "seed_cut_native": seed_cut,
@@ -160,7 +157,7 @@ def run(values: np.ndarray, valid: np.ndarray, profile: dict) -> tuple[dict, dic
         "profile_radius_pixels": radius,
         "support_fraction": float(np.count_nonzero((support > 0) & valid)/valid.sum()),
         "empirical_classes": stat_info,
-        "fusion": "T=q*M+(1-q)*T_stat; no entropy factor; no dark-mean floor",
+        "fusion": "T = q * T_geom + (1 - q) * T_stat",
         "cleanup": "8-connected k4, minimum foreground size 5",
         "water_pixels": int(mask.sum()),
     }
